@@ -152,7 +152,7 @@ def test_importar_cria_frases_e_meliantes_novos(client: TestClient):
 
     _login_admin(client)
     payload = {
-        "ano": 2026,
+        "ano": 2027,
         "meliante_padrao": "",
         "itens": [
             {"texto": "Zoinho", "tipo": "nome"},
@@ -171,7 +171,7 @@ def test_importar_cria_frases_e_meliantes_novos(client: TestClient):
     assert "Zoinho" in data["meliantes_novos"]
     assert data["avisos"] == []
 
-    frases = db.list_listra_frases(2026)
+    frases = db.list_listra_frases(2027)
     por_texto = {f["texto"]: f["responsavel"] for f in frases}
     assert por_texto["Frase um do Zoinho"] == "Zoinho"
     assert por_texto["Frase dois do Zoinho"] == "Zoinho"
@@ -183,7 +183,7 @@ def test_importar_cria_frases_e_meliantes_novos(client: TestClient):
 def test_importar_avisa_frase_sem_meliante(client: TestClient):
     _login_admin(client)
     payload = {
-        "ano": 2026,
+        "ano": 2027,
         "itens": [
             {"texto": "Frase órfã", "tipo": "frase"},
             {"texto": "Gui", "tipo": "nome"},
