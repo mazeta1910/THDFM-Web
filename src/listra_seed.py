@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-LISTRA_ANO_ATUAL = 2026
-LISTRA_ANOS = (2026, 2025, 2024)
+LISTRA_ANO_ATUAL = 2027
+LISTRA_ANOS = (2027, 2026, 2025, 2024)
 
 _DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "listra"
 

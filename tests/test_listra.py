@@ -38,7 +38,7 @@ def admin_users():
 def test_listra_publica_com_anos(client: TestClient):
     from html import unescape
 
-    from src.listra_seed import LISTRA_SEED_FRASES, listra_seed_por_ano
+    from src.listra_seed import LISTRA_ANO_ATUAL, listra_seed_por_ano
 
     part = _criar_liberado(nome="Leitor Listra", username="leitor.listra", celular="11990001111")
     _login_participante(client, part)
@@ -51,14 +51,17 @@ def test_listra_publica_com_anos(client: TestClient):
     assert "listra-ano-toggle" in body
     assert "listra-ano-toggle-icon--fechar" in body
     assert "listra-ano-summary" in body
+    assert LISTRA_ANO_ATUAL == 2027
+    assert "LISTRA THDFM 2027" in body
     assert "LISTRA THDFM 2026" in body
     assert "LISTRA THDFM 2025" in body
     assert "LISTRA THDFM 2024" in body
+    assert "Ano atual" in body
     # First paint leve: frases do seed não vão no HTML inicial.
-    assert LISTRA_SEED_FRASES[0] not in body
+    assert listra_seed_por_ano(2026)[0] not in body
     assert listra_seed_por_ano(2024)[0] not in body
     assert 'data-listra-lazy="1"' in body
-    assert 'data-listra-lazy-src="/grupo/listra/2026.json"' in body
+    assert 'data-listra-lazy-src="/grupo/listra/2027.json"' in body
     assert "listraCarregarAno" in body
     assert "Nova frase" not in body
     assert "data-listra-enviar" not in body
@@ -72,10 +75,18 @@ def test_listra_publica_com_anos(client: TestClient):
     assert "listra-scroll-fab-icon--up" not in body
     assert "listra-scroll-fab-icon--down" not in body
     assert body.count("listra-scroll-fab-icon") == 1
-    assert "/static/style.css?v=361" in body
+    assert "/static/style.css?v=389" in body
     assert "Usar seleção" not in body
     assert "data-listra-destaque-sel" not in body
     assert len(body) < 250_000
+
+    j2027 = client.get("/grupo/listra/2027.json")
+    assert j2027.status_code == 200
+    payload_2027 = j2027.json()
+    assert payload_2027["ano"] == 2027
+    assert payload_2027["titulo"] == "LISTRA THDFM 2027"
+    assert payload_2027["total"] == 0
+    assert payload_2027["frases"] == []
 
     j2026 = client.get("/grupo/listra/2026.json")
     assert j2026.status_code == 200
@@ -84,7 +95,7 @@ def test_listra_publica_com_anos(client: TestClient):
     assert payload["ano"] == 2026
     assert payload["total"] >= 1
     textos = [f["texto"] for f in payload["frases"]]
-    assert LISTRA_SEED_FRASES[0] in textos
+    assert listra_seed_por_ano(2026)[0] in textos
 
     j2025 = client.get("/grupo/listra/2025.json")
     assert j2025.status_code == 200
@@ -238,6 +249,9 @@ def test_admin_adiciona_no_ano_atual(client: TestClient):
     from src.listra_seed import LISTRA_ANO_ATUAL
 
     _login_admin(client)
+    page = client.get("/grupo/listra")
+    assert f"Nova frase · {LISTRA_ANO_ATUAL}" in page.text
+    assert "Nova frase · 2026" not in page.text
     r = client.post(
         "/grupo/listra",
         data={
@@ -331,11 +345,10 @@ def test_admin_edita_frase(client: TestClient):
 
 
 def test_visitante_nao_edita(client: TestClient):
-    from src.listra_seed import LISTRA_ANO_ATUAL
     from src import db
     from urllib.parse import unquote
 
-    frase = db.list_listra_frases(LISTRA_ANO_ATUAL)[0]
+    frase = db.list_listra_frases(2026)[0]
     r = client.post(
         "/grupo/listra/atualizar",
         data={
@@ -476,8 +489,9 @@ def test_participante_com_permissao_enviar(client: TestClient):
     r = client.get("/grupo/listra")
     assert "data-listra-copiar" in r.text
     assert "data-listra-abrir-grupo" in r.text
-    assert 'aria-label="Copiar a Listra 2026"' in r.text
+    assert 'aria-label="Copiar a Listra 2027"' in r.text
     assert 'aria-label="Abrir grupo do WhatsApp"' in r.text
+    assert 'data-ano="2027"' in r.text
     assert 'data-ano="2026"' in r.text
     assert 'data-ano="2025"' in r.text
     assert 'data-ano="2024"' in r.text
@@ -571,15 +585,21 @@ def test_participante_com_permissao_adicionar_edita_e_apaga(client: TestClient):
 
 def test_export_por_ano(client: TestClient):
     _login_admin(client)
+    r27 = client.get("/grupo/listra/export.txt?ano=2027")
     r26 = client.get("/grupo/listra/export.txt?ano=2026")
     r25 = client.get("/grupo/listra/export.txt?ano=2025")
     r24 = client.get("/grupo/listra/export.txt?ano=2024")
+    assert r27.status_code == 200
     assert r26.status_code == 200
     assert r25.status_code == 200
     assert r24.status_code == 200
+    assert "LISTRA THDFM 2027" in r27.text
     assert "LISTRA THDFM 2026" in r26.text
     assert "LISTRA THDFM 2025" in r25.text
     assert "LISTRA THDFM 2024" in r24.text
+    r_atual = client.get("/grupo/listra/export.txt")
+    assert r_atual.status_code == 200
+    assert "LISTRA THDFM 2027" in r_atual.text
     assert "1. 📺 Progama" in r25.text
     assert "Chooping" in r24.text
     # Formato numerado estilo 2025 (não usa bullet "* ").
@@ -596,7 +616,7 @@ def test_export_exige_permissao(client: TestClient):
 
 def test_texto_whatsapp_formatado():
     from src import db
-    from src.listra_seed import LISTRA_TITULO
+    from src.listra_seed import listra_titulo
 
     texto = db.listra_texto_whatsapp(
         [
@@ -605,7 +625,7 @@ def test_texto_whatsapp_formatado():
         ],
         ano=2026,
     )
-    assert texto.startswith(f"*{LISTRA_TITULO}*")
+    assert texto.startswith(f"*{listra_titulo(2026)}*")
     assert "1. Uma" in texto
     assert "2. Duas" in texto
 
